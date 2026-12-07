@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Misión Panamá: aprende Historia y Geografía de Panamá jugando.">
+  <title>Misión Panamá | Aprende jugando</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <div class="stars-bg stars-bg-2"></div>
+  <div class="stars-bg stars-bg-3"></div>
+  <header class="topbar">
+    <a class="brand" href="#inicio" aria-label="Misión Panamá, inicio"><span class="brand-icon">🇵🇦</span><span>Misión <b>Panamá</b></span></a>
+    <nav class="topnav">
+      <button class="nav-link active" data-go="inicio">🏠 Inicio</button>
+      <button class="nav-link" data-go="progreso">🏆 Mi progreso</button>
+    </nav>
+    <div class="topbar-derecha">
+      <button class="profe-btn" id="profesorBtn" data-go="conexion" title="Conectarme con mi profesor"><span aria-hidden="true">👩‍🏫</span><span class="profe-txt">Mi profesor</span></button>
+      <button class="avatar" id="profileBtn" title="Perfil del estudiante">👧</button>
+    </div>
+  </header>
+  <main id="app" class="app-shell" aria-live="polite"></main>
+  <footer class="footer"><span>🇵🇦 Misión Panamá</span><span>Aprender, explorar y descubrir.</span><a class="footer-link" href="profesor.html">👩‍🏫 Panel del profesor</a></footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="js/contenido.js"></script>
+  <script src="js/mapas.js"></script>
+  <script src="js/actividades2.js"></script>
+  <script src="js/fotos.js"></script>
+  <script src="js/script.js"></script>
+</body>
+</html>

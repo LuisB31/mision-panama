@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Panel del profesor | Misión Panamá</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <div class="stars-bg stars-bg-2"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Volver a Misión Panamá"><span class="brand-icon">🇵🇦</span><span>Misión <b>Panamá</b></span></a>
+    <div class="topbar-derecha"><span class="pill" id="profNombre">Panel del profesor</span><button class="btn btn-light" id="salirBtn" hidden>Salir</button></div>
+  </header>
+  <main id="panel" class="app-shell" aria-live="polite"></main>
+  <footer class="footer"><span>🇵🇦 Misión Panamá</span><a class="footer-link" href="./">← Volver a la aplicación</a></footer>
+  <div id="toast" class="toast" role="status"></div>
+  <!-- El contenido de las misiones se usa para mostrar el avance por grado -->
+  <script src="js/contenido.js"></script>
+  <script src="js/mapas.js"></script>
+  <script src="js/actividades2.js"></script>
+  <script src="js/panel.js"></script>
+</body>
+</html>
