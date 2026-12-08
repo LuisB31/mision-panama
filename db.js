@@ -63,6 +63,8 @@ async function abrirSqlite(archivo) {
 }
 
 async function crearTablasComunes(db) {
+  // Versión 2.1: cada profesor tiene un grado asignado (los estudiantes solo acceden hasta ese grado)
+  try { await db.run('ALTER TABLE profesores ADD COLUMN grado INTEGER'); } catch (e) { /* la columna ya existe */ }
   await db.run(`CREATE TABLE IF NOT EXISTS estudiantes (
     id TEXT PRIMARY KEY,
     profesor_id INTEGER NOT NULL REFERENCES profesores(id) ON DELETE CASCADE,

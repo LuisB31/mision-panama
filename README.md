@@ -33,7 +33,7 @@ Abre http://localhost:3000. Sin `DATABASE_URL` se usa SQLite en `data/mision.db`
 | Variable | Para qué sirve |
 |---|---|
 | `DATABASE_URL` | Conexión a PostgreSQL. Railway la crea al agregar la base de datos. |
-| `PROFESORES` | Lista de profesores en JSON: `[{"nombre":"Miguel","codigo":"1234","clave":"..."}]`. Se lee al iniciar: crea los profesores nuevos y actualiza nombre y clave de los existentes (por código). |
+| `PROFESORES` | Lista de profesores en JSON: `[{"nombre":"Miguel","codigo":"1234","clave":"...","grado":6}]`. El grado (1 a 6) limita a sus estudiantes a ese grado y a los anteriores. Se lee al iniciar: crea los profesores nuevos y actualiza nombre y clave de los existentes (por código). |
 | `SESSION_SECRET` | Texto largo y secreto para firmar las sesiones de los profesores. |
 | `PORT` | Lo define Railway. |
 

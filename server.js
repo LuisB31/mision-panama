@@ -82,6 +82,10 @@ function limpiarResumen(r) {
   return { insignias };
 }
 const leerJSON = (t, def) => { try { return JSON.parse(t); } catch { return def; } };
+// Grado asignado al profesor (1 a 6). Sin grado, sus estudiantes acceden a todos los grados.
+const gradoValido = g => { const n = Number(g); return Number.isInteger(n) && n >= 1 && n <= 6 ? n : null; };
+// Solo cuentan las misiones del grado del profesor y de los grados anteriores
+const hastaGrado = (p, grado) => grado ? { ...p, completed: p.completed.filter(k => Number(k[0]) <= grado) } : p;
 
 // ---------- Profesores ----------
 async function cargarProfesores(db) {
@@ -93,21 +97,21 @@ async function cargarProfesores(db) {
     if (Number(hay.n) > 0) return;
     // Sin configuración: se crean 3 profesores de prueba (solo para ensayar en un equipo local)
     const fs = require('node:fs');
-    lista = [1, 2, 3].map(i => ({ nombre: `Profesor de prueba ${i}`, codigo: String(1000 + crypto.randomInt(9000)), clave: crypto.randomBytes(4).toString('hex') }));
+    lista = [4, 5, 6].map((g, i) => ({ nombre: `Profesor de prueba ${i + 1}`, grado: g, codigo: String(1000 + crypto.randomInt(9000)), clave: crypto.randomBytes(4).toString('hex') }));
     const archivo = path.join(__dirname, 'data', 'profesores-de-prueba.txt');
     fs.mkdirSync(path.dirname(archivo), { recursive: true });
-    fs.writeFileSync(archivo, lista.map(p => `${p.nombre} | código ${p.codigo} | clave ${p.clave}`).join('\n') + '\n');
+    fs.writeFileSync(archivo, lista.map(p => `${p.nombre} | grado ${p.grado} | código ${p.codigo} | clave ${p.clave}`).join('\n') + '\n');
     console.log(`Se crearon 3 profesores de prueba. Sus códigos y claves están en ${archivo}`);
   }
   for (const p of lista) {
-    const nombre = limpiarNombre(p.nombre), codigo = String(p.codigo || '').trim();
+    const nombre = limpiarNombre(p.nombre), codigo = String(p.codigo || '').trim(), grado = gradoValido(p.grado);
     if (!nombre || !/^\d{4}$/.test(codigo) || !p.clave) { console.warn('Profesor ignorado (revisa nombre, código de 4 dígitos y clave):', nombre || '(sin nombre)'); continue; }
     const existe = await db.get('SELECT id, clave_hash FROM profesores WHERE codigo = $1', [codigo]);
     if (existe) {
       const hash = claveCorrecta(p.clave, existe.clave_hash) ? existe.clave_hash : hashClave(p.clave);
-      await db.run('UPDATE profesores SET nombre = $1, clave_hash = $2 WHERE id = $3', [nombre, hash, existe.id]);
+      await db.run('UPDATE profesores SET nombre = $1, clave_hash = $2, grado = $3 WHERE id = $4', [nombre, hash, grado, existe.id]);
     } else {
-      await db.run('INSERT INTO profesores (nombre, codigo, clave_hash, creado) VALUES ($1, $2, $3, $4)', [nombre, codigo, hashClave(p.clave), ahora()]);
+      await db.run('INSERT INTO profesores (nombre, codigo, clave_hash, creado, grado) VALUES ($1, $2, $3, $4, $5)', [nombre, codigo, hashClave(p.clave), ahora(), grado]);
     }
   }
 }
@@ -132,7 +136,7 @@ async function iniciar() {
     const nombre = limpiarNombre(req.body.nombre), codigo = String(req.body.codigo || '').trim();
     if (nombre.length < 2) return res.status(400).json({ error: 'Escribe tu nombre (al menos 2 letras).' });
     if (!/^\d{4}$/.test(codigo)) return res.status(400).json({ error: 'El código del profesor tiene 4 números.' });
-    const prof = await db.get('SELECT id, nombre FROM profesores WHERE codigo = $1', [codigo]);
+    const prof = await db.get('SELECT id, nombre, grado FROM profesores WHERE codigo = $1', [codigo]);
     if (!prof) return res.status(404).json({ error: 'No encontramos ese código. Pídeselo otra vez a tu profesor.' });
     const norm = normalizar(nombre);
     let est = await db.get('SELECT id FROM estudiantes WHERE profesor_id = $1 AND nombre_norm = $2', [prof.id, norm]);
@@ -142,7 +146,7 @@ async function iniciar() {
     }
     const token = crypto.randomBytes(24).toString('base64url');
     await db.run('INSERT INTO estudiante_tokens (token_hash, estudiante_id, creado) VALUES ($1, $2, $3)', [sha256(token), est.id, ahora()]);
-    res.json({ id: est.id, token, nombre, profesor: prof.nombre });
+    res.json({ id: est.id, token, nombre, profesor: prof.nombre, grado: gradoValido(prof.grado) });
   }));
 
   // Estudiante: enviar su avance
@@ -150,12 +154,13 @@ async function iniciar() {
     const token = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const ok = token && await db.get('SELECT estudiante_id FROM estudiante_tokens WHERE token_hash = $1', [sha256(token)]);
     if (!ok || ok.estudiante_id !== req.params.id) return res.status(401).json({ error: 'Conéctate otra vez con tu profesor.' });
-    const est = await db.get('SELECT progreso FROM estudiantes WHERE id = $1', [req.params.id]);
+    const est = await db.get('SELECT e.progreso, p.nombre AS profesor, p.grado FROM estudiantes e JOIN profesores p ON p.id = e.profesor_id WHERE e.id = $1', [req.params.id]);
     if (!est) return res.status(404).json({ error: 'Tu profesor ya no te tiene en su lista. Conéctate otra vez.' });
-    const unido = unirProgreso(limpiarProgreso(leerJSON(est.progreso, {})), limpiarProgreso(req.body.progreso));
+    const grado = gradoValido(est.grado);
+    const unido = hastaGrado(unirProgreso(limpiarProgreso(leerJSON(est.progreso, {})), limpiarProgreso(req.body.progreso)), grado);
     await db.run('UPDATE estudiantes SET progreso = $1, resumen = $2, actualizado = $3 WHERE id = $4',
       [JSON.stringify(unido), JSON.stringify(limpiarResumen(req.body.resumen)), ahora(), req.params.id]);
-    res.json({ progreso: unido });
+    res.json({ progreso: unido, profesor: est.profesor, grado });
   }));
 
   // Profesor: iniciar sesión con su código y su clave
@@ -168,7 +173,7 @@ async function iniciar() {
 
   const soloProfesor = async (req, res, next) => {
     const s = verificar(String(req.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
-    const prof = s && await db.get('SELECT id, nombre, codigo FROM profesores WHERE id = $1', [s.p]);
+    const prof = s && await db.get('SELECT id, nombre, codigo, grado FROM profesores WHERE id = $1', [s.p]);
     if (!prof) return res.status(401).json({ error: 'Tu sesión terminó. Vuelve a entrar.' });
     req.profesor = prof; next();
   };
@@ -177,7 +182,7 @@ async function iniciar() {
   app.get('/api/profesor/estudiantes', (req, res, next) => soloProfesor(req, res, next).catch(next), api(async (req, res) => {
     const filas = await db.all('SELECT id, nombre, progreso, resumen, creado, actualizado FROM estudiantes WHERE profesor_id = $1 ORDER BY nombre', [req.profesor.id]);
     res.json({
-      profesor: { nombre: req.profesor.nombre, codigo: req.profesor.codigo },
+      profesor: { nombre: req.profesor.nombre, codigo: req.profesor.codigo, grado: gradoValido(req.profesor.grado) },
       estudiantes: filas.map(f => ({ id: f.id, nombre: f.nombre, creado: f.creado, actualizado: f.actualizado, progreso: leerJSON(f.progreso, {}), resumen: leerJSON(f.resumen, {}) }))
     });
   }));

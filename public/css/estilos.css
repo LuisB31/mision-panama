@@ -357,3 +357,10 @@ body { background: linear-gradient(180deg, #071236 0%, #0f2357 50%, #091740 100%
 .chip-insignia{display:inline-block;background:#fff8d9;border:2px solid var(--yellow);border-radius:999px;padding:2px 10px;margin:2px;font-size:13px;font-weight:600;color:var(--ink)}
 
 [hidden]{display:none!important}
+
+/* ===== Grados bloqueados por el profesor (versión 2.1) ===== */
+.grade-card{position:relative}
+.grade-card.bloqueado{cursor:not-allowed;filter:grayscale(.35)}
+.grade-card.bloqueado:hover{transform:none}
+.grade-card.bloqueado::after{content:'';position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.55);pointer-events:none}
+.grade-card .candado{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;font-size:64px;opacity:.6;pointer-events:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.15))}

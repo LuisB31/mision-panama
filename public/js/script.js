@@ -38,6 +38,11 @@ function save() { lsSet(progressKey(), JSON.stringify(saved)); sincronizar(); }
    Cada perfil puede conectarse con un profesor usando su nombre y el código de 4 dígitos.
    El avance se envía solo, después de cada misión. */
 const CONEXION_KEY = () => 'misionPanamaConexion:' + perfilActual;
+/* GRADO DEL PROFESOR (versión 2.1): si el estudiante está conectado con un profesor que tiene grado,
+   solo puede entrar a ese grado y a los anteriores. Los grados superiores se muestran con candado. */
+function gradoMax() { const c = conexion(); return c && c.grado ? Number(c.grado) : 6; }
+function gradoBloqueado(g) { return Number(g) > gradoMax(); }
+function avisoBloqueado(g) { const c = conexion(); toast(`🔒 ${g}.º grado está bloqueado. ${c ? c.profesor : 'Tu profesor'} te asignó hasta ${gradoMax()}.º grado.`); }
 function conexion() { try { return JSON.parse(lsGet(CONEXION_KEY())) || null; } catch (e) { return null; } }
 function guardarConexion(c) { if (c) lsSet(CONEXION_KEY(), JSON.stringify(c)); else { try { localStorage.removeItem(CONEXION_KEY()); } catch (e) { } } updateProfesorBtn(); }
 function updateProfesorBtn() {
@@ -66,7 +71,9 @@ function sincronizar(inmediato) {
       saved.completed = [...new Set([...saved.completed, ...r.progreso.completed])];
       saved.badges = [...new Set([...saved.badges, ...r.progreso.badges])];
       lsSet(progressKey(), JSON.stringify(saved));
-      guardarConexion({ ...conexion(), ultimoEnvio: new Date().toISOString(), error: '' });
+      const antes = gradoMax();
+      guardarConexion({ ...conexion(), profesor: r.profesor || conexion().profesor, grado: r.grado || null, ultimoEnvio: new Date().toISOString(), error: '' });
+      if (gradoMax() !== antes && state.screen === 'inicio') render();
     } catch (e) {
       const actual = conexion();
       if (actual) guardarConexion({ ...actual, error: e.status === 401 || e.status === 404 ? e.message : 'No se pudo enviar tu avance. Se enviará la próxima vez.' });
@@ -79,8 +86,8 @@ async function conectarProfesor(nombre, codigo) {
   const boton = document.querySelector('#formProfesor button[type=submit]'); if (boton) boton.disabled = true;
   try {
     const r = await api('/api/estudiantes/conectar', { method: 'POST', body: JSON.stringify({ nombre, codigo }) });
-    guardarConexion({ id: r.id, token: r.token, nombre: r.nombre, profesor: r.profesor, ultimoEnvio: '', error: '' });
-    toast(`¡Listo! Ahora ${r.profesor} puede ver tu avance.`);
+    guardarConexion({ id: r.id, token: r.token, nombre: r.nombre, profesor: r.profesor, grado: r.grado || null, ultimoEnvio: '', error: '' });
+    toast(r.grado ? `¡Listo! ${r.profesor} te asignó hasta ${r.grado}.º grado.` : `¡Listo! Ahora ${r.profesor} puede ver tu avance.`);
     await sincronizar(true);
     if (state.screen === 'conexion') render();
   } catch (e) {
@@ -95,7 +102,8 @@ function renderConexion() {
   app.innerHTML = `<button class="back-btn" data-go="inicio">← Volver al inicio</button><div class="panel"><span class="pill">MI PROFESOR</span>
     ${c ? `<h1 class="page-title">Estás conectado ✅</h1>
       <p class="page-subtitle">Tu profesor <b>${esc(c.profesor)}</b> puede ver tu avance como <b>${esc(c.nombre)}</b>. Se envía solo cada vez que terminas una misión.</p>
-      <p class="empty-note">Último envío: ${hora(c.ultimoEnvio)}.</p>
+      ${c.grado ? `<p class="empty-note">🔓 Tu profesor te asignó hasta <b>${c.grado}.º grado</b>: puedes jugar ese grado y los anteriores. Los grados superiores aparecen con candado.</p>` : ''}
+      <p class="empty-note">Último envío: ${hora(c.ultimoEnvio).replace(/\.?$/, '.')}</p>
       ${c.error ? `<p class="aviso-error">⚠️ ${esc(c.error)}</p>` : ''}
       <div class="button-row"><button class="btn btn-primary" data-action="enviar-avance">📤 Enviar mi avance ahora</button><button class="btn btn-light" data-action="desconectar">Desconectar</button></div>`
     : `<h1 class="page-title">Conéctate con tu profesor</h1>
@@ -179,6 +187,7 @@ function slot(src, cls, emoji, alt) {
    PANTALLAS
    ============================================================ */
 function render() {
+  if (['areas', 'temas', 'leccion', 'juego', 'preprueba', 'prueba', 'resultado'].includes(state.screen) && gradoBloqueado(state.grade)) { avisoBloqueado(state.grade); state.screen = 'inicio'; }
   const nav = state.screen === 'progreso' || state.screen === 'insignias' ? 'progreso' : 'inicio';
   document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b.dataset.go === nav));
   ({ conexion: renderConexion, perfil: renderPerfil, inicio: renderHome, juego: renderGame, areas: renderAreas, temas: renderTopics, leccion: renderLesson, preprueba: renderQuizIntro, prueba: renderQuiz, resultado: renderResult, progreso: renderProgress, insignias: renderBadges }[state.screen] || renderHome)();
@@ -195,9 +204,10 @@ function renderHome() {
     <p>Explora la historia y geografía de nuestro país. Aprende, supera retos y gana insignias mientras te diviertes.</p>
     <div style="max-width:380px;height:200px;margin:0 auto 18px"><img src="https://upload.wikimedia.org/wikipedia/commons/a/ab/Flag_of_Panama.svg" alt="Bandera de Panamá" style="max-height:200px;border-radius:16px" onerror="this.style.display='none'"></div>
 <button class="btn btn-orange" data-go="areas" data-grade="1" style="margin-top: 25px;">🚀 ¡Empezar aventura!</button>
-    <div class="section-head"><div><h2>¿En qué grado estás?</h2><p>Elige tu nivel para comenzar a explorar.</p></div><span class="pill">1.º a 6.º grado</span></div>
+    <div class="section-head"><div><h2>¿En qué grado estás?</h2><p>Elige tu nivel para comenzar a explorar.</p></div><span class="pill">${gradoMax() < 6 ? `🔓 Hasta ${gradoMax()}.º grado` : '1.º a 6.º grado'}</span></div>
     <section class="grade-grid">${Array.from({ length: 6 }, (_, n) => { const g = n + 1, p = gradePercent(g);
-      return `<button class="grade-card" data-go="areas" data-grade="${g}" style="--accent:${gradeColors[n]};--tint:${gradeTints[n]}"><div class="grade-top"><span class="grade-emoji">${icons[n]}</span><span class="grade-number">NIVEL ${g}</span></div><h3>${g}.º Grado</h3><p>${subs[n]}</p><div class="progress-line"><span style="width:${p}%"></span></div><div class="grade-bottom"><span>${p}% completado</span><span>Entrar →</span></div></button>`; }).join('')}</section>
+      const bloq = gradoBloqueado(g);
+      return `<button class="grade-card${bloq ? ' bloqueado' : ''}" ${bloq ? `data-bloqueado="${g}" aria-disabled="true" aria-label="${g}.º grado, bloqueado"` : `data-go="areas" data-grade="${g}"`} style="--accent:${gradeColors[n]};--tint:${gradeTints[n]}">${bloq ? '<span class="candado" aria-hidden="true">🔒</span>' : ''}<div class="grade-top"><span class="grade-emoji">${icons[n]}</span><span class="grade-number">NIVEL ${g}</span></div><h3>${g}.º Grado</h3><p>${subs[n]}</p><div class="progress-line"><span style="width:${p}%"></span></div><div class="grade-bottom"><span>${p}% completado</span><span>Entrar →</span></div></button>`; }).join('')}</section>
     <div class="section-head"><div><h2>Tu aventura</h2><p>Continúa aprendiendo a tu ritmo.</p></div><button class="small-link" data-go="progreso">Ver mi progreso →</button></div>
     <section class="panel" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="font-size:46px">🏆</div><div style="flex:1;min-width:180px"><h3 style="margin:0 0 5px">¡Cada reto cuenta!</h3><p class="empty-note" style="margin:0">Completa temas y pruebas para desbloquear insignias.</p></div><button class="btn btn-light" data-go="insignias">Ver mis insignias</button></section>`;
 }
@@ -344,10 +354,12 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.action === 'leer') { leer(d.texto); return; }
   if (d.action === 'enviar-avance') { b.disabled = true; sincronizar(true).then(() => { const c = conexion(); toast(c && !c.error ? '📤 ¡Avance enviado!' : (c && c.error) || 'No se pudo enviar.'); }); return; }
-  if (d.action === 'desconectar') { if (confirm('¿Quieres dejar de enviar tu avance a tu profesor?')) { guardarConexion(null); toast('Te desconectaste de tu profesor.'); render(); } return; }
+  if (d.action === 'desconectar') { if (confirm('¿Quieres dejar de enviar tu avance a tu profesor? Se quitará el límite de grado que te asignó.')) { guardarConexion(null); toast('Te desconectaste de tu profesor.'); render(); } return; }
   if (b.id === 'profileBtn') { go('perfil'); return; }
   if (d.perfil !== undefined) { usarPerfil(d.perfil); return; }
   if (d.g) { gameClick(b); return; }
+  if (d.bloqueado) { avisoBloqueado(d.bloqueado); return; }
+  if (d.grade && gradoBloqueado(d.grade)) { avisoBloqueado(d.grade); return; }
   if (d.grade) state.grade = Number(d.grade);
   if (d.area) { state.area = d.area; go('temas'); return; }
   if (d.topic !== undefined) { state.topicIndex = Number(d.topic); go('leccion'); return; }

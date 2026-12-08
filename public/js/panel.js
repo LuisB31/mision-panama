@@ -25,6 +25,8 @@ async function api(ruta, opciones = {}) {
 }
 
 // ---------- Cálculos de avance ----------
+// Grados que ve el profesor: el que tiene asignado y los anteriores (versión 2.1)
+function gradosVisibles() { const g = datos && datos.profesor.grado; return Array.from({ length: g || 6 }, (_, i) => i + 1); }
 function avanceGrado(est, g) {
   const hechas = new Set(est.progreso.completed || []);
   let total = 0, listas = 0;
@@ -59,7 +61,7 @@ function mostrarLogin(aviso, codigo = '') {
 
 function mostrarPanel() {
   const { profesor, estudiantes } = datos;
-  document.getElementById('profNombre').textContent = '👩‍🏫 ' + profesor.nombre;
+  document.getElementById('profNombre').textContent = '👩‍🏫 ' + profesor.nombre + (profesor.grado ? ` · ${profesor.grado}.º grado` : '');
   document.getElementById('salirBtn').hidden = false;
   const conAvance = estudiantes.filter(e => (e.progreso.completed || []).length);
   const promedio = estudiantes.length ? Math.round(estudiantes.reduce((n, e) => n + (e.progreso.completed || []).length, 0) / estudiantes.length) : 0;
@@ -67,7 +69,7 @@ function mostrarPanel() {
 
   panel.innerHTML = `
     <div class="section-head" style="margin-top:0"><div><h1 class="page-title">Avance de mis estudiantes</h1>
-      <p class="page-subtitle" style="margin:0">Código para tus estudiantes: <b style="font-size:22px;letter-spacing:.1em">${esc(profesor.codigo)}</b>. Ellos lo escriben en «Mi profesor», arriba a la derecha de la aplicación.</p></div>
+      <p class="page-subtitle" style="margin:0">Código para tus estudiantes: <b style="font-size:22px;letter-spacing:.1em">${esc(profesor.codigo)}</b>. Ellos lo escriben en «Mi profesor», arriba a la derecha de la aplicación.${profesor.grado ? ` Grado asignado: <b>${profesor.grado}.º</b>; tus estudiantes pueden jugar ese grado y los anteriores, y los grados superiores les aparecen con candado.` : ''}</p></div>
       <button class="btn btn-light" id="actualizarBtn">🔄 Actualizar</button></div>
     <div class="result-stats">
       <div class="stat-card"><strong>${estudiantes.length}</strong><span>Estudiantes conectados</span></div>
@@ -75,7 +77,7 @@ function mostrarPanel() {
       <div class="stat-card"><strong>${activosHoy}</strong><span>Activos en las últimas 24 horas</span></div>
     </div>
     ${estudiantes.length ? `<div class="tabla-wrap"><table class="tabla">
-      <thead><tr><th>Estudiante</th>${[1, 2, 3, 4, 5, 6].map(g => `<th>${g}.º</th>`).join('')}<th>Misiones</th><th>Insignias</th><th>Última actividad</th><th></th></tr></thead>
+      <thead><tr><th>Estudiante</th>${gradosVisibles().map(g => `<th>${g}.º</th>`).join('')}<th>Misiones</th><th>Insignias</th><th>Última actividad</th><th></th></tr></thead>
       <tbody>${estudiantes.map(filaEstudiante).join('')}</tbody></table></div>`
       : `<div class="panel"><h2 style="margin-top:0">Todavía no hay estudiantes</h2><p class="empty-note">Comparte el código <b>${esc(profesor.codigo)}</b> con tu grupo. Cuando un estudiante se conecte y termine una misión, aparecerá aquí.</p></div>`}
     <p class="empty-note" style="color:#dbe5ff">${conAvance.length} de ${estudiantes.length} estudiantes ya completaron al menos una misión. La lista se actualiza sola cada 30 segundos.</p>`;
@@ -83,17 +85,17 @@ function mostrarPanel() {
 
 function filaEstudiante(e) {
   const total = (e.progreso.completed || []).length, insignias = (e.resumen.insignias || []);
-  const celdas = [1, 2, 3, 4, 5, 6].map(g => { const a = avanceGrado(e, g);
+  const celdas = gradosVisibles().map(g => { const a = avanceGrado(e, g);
     return `<td title="${a.listas} de ${a.total} misiones"><span class="pct">${a.pct}%</span><div class="barra"><span style="width:${a.pct}%"></span></div></td>`; }).join('');
   const abierto = abiertos.has(e.id);
   return `<tr><td><b>${esc(e.nombre)}</b></td>${celdas}<td>${total}</td><td>${insignias.length}</td><td>${hace(e.actualizado)}</td>
     <td style="white-space:nowrap"><button class="btn btn-light" data-ver="${esc(e.id)}" aria-expanded="${abierto}">${abierto ? 'Ocultar' : 'Ver detalle'}</button></td></tr>
-    ${abierto ? `<tr><td colspan="11">${detalle(e)}</td></tr>` : ''}`;
+    ${abierto ? `<tr><td colspan="${gradosVisibles().length + 5}">${detalle(e)}</td></tr>` : ''}`;
 }
 
 function detalle(e) {
   const hechas = new Set(e.progreso.completed || []);
-  const grados = [1, 2, 3, 4, 5, 6].filter(g => AREAS.some(a => listFor(g, a).some((_, i) => hechas.has(`${g}-${a}-${i}`))));
+  const grados = gradosVisibles().filter(g => AREAS.some(a => listFor(g, a).some((_, i) => hechas.has(`${g}-${a}-${i}`))));
   const insignias = e.resumen.insignias || [];
   return `<div><b>Insignias:</b> ${insignias.length ? insignias.map(n => `<span class="chip-insignia">${esc(n)}</span>`).join('') : 'todavía ninguna.'}</div>
     ${grados.length ? `<div class="detalle-grado">${grados.map(g => AREAS.map(a => {
