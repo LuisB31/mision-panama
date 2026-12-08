@@ -61,22 +61,28 @@ async function api(ruta, opciones = {}) {
 }
 let syncTimer = null;
 function sincronizar(inmediato) {
-  const c = conexion(); if (!c) return Promise.resolve();
   clearTimeout(syncTimer);
+  const perfil = perfilActual, c = conexion();
+  if (!c || !c.id || !c.token) return Promise.resolve();
   return new Promise(listo => { syncTimer = setTimeout(async () => {
+    // Cada envío pertenece al perfil que lo empezó: si se cambió de perfil, no se mezcla nada
+    if (perfilActual !== perfil) { listo(); return; }
+    const clave = CONEXION_KEY();
+    const actualizar = cambios => { try { const viejo = JSON.parse(lsGet(clave)); if (viejo && viejo.id === c.id) lsSet(clave, JSON.stringify({ ...viejo, ...cambios })); } catch (e) { } updateProfesorBtn(); };
     try {
       const r = await api(`/api/estudiantes/${encodeURIComponent(c.id)}/progreso`, { method: 'PUT', headers: { Authorization: 'Bearer ' + c.token },
         body: JSON.stringify({ progreso: saved, resumen: { insignias: earnedNames() } }) });
-      // Une lo que el servidor ya tenía (por ejemplo, de otro equipo)
-      saved.completed = [...new Set([...saved.completed, ...r.progreso.completed])];
-      saved.badges = [...new Set([...saved.badges, ...r.progreso.badges])];
-      lsSet(progressKey(), JSON.stringify(saved));
       const antes = gradoMax();
-      guardarConexion({ ...conexion(), profesor: r.profesor || conexion().profesor, grado: r.grado || null, ultimoEnvio: new Date().toISOString(), error: '' });
-      if (gradoMax() !== antes && state.screen === 'inicio') render();
+      actualizar({ profesor: r.profesor || c.profesor, grado: r.grado || null, ultimoEnvio: new Date().toISOString(), error: '' });
+      if (perfilActual === perfil) {
+        // Une lo que el servidor ya tenía (por ejemplo, de otro equipo)
+        saved.completed = [...new Set([...saved.completed, ...r.progreso.completed])];
+        saved.badges = [...new Set([...saved.badges, ...r.progreso.badges])];
+        lsSet(progressKey(), JSON.stringify(saved));
+        if (gradoMax() !== antes && state.screen === 'inicio') render();
+      }
     } catch (e) {
-      const actual = conexion();
-      if (actual) guardarConexion({ ...actual, error: e.status === 401 || e.status === 404 ? e.message : 'No se pudo enviar tu avance. Se enviará la próxima vez.' });
+      actualizar({ error: e.status === 401 || e.status === 404 ? e.message : 'No se pudo enviar tu avance. Se enviará la próxima vez.' });
     }
     if (state.screen === 'conexion') render();
     listo();
@@ -115,6 +121,7 @@ function renderConexion() {
       </form>`}</div>`;
 }
 function usarPerfil(nombre) {
+  clearTimeout(syncTimer); // un envío pendiente del perfil anterior no debe mezclarse con el nuevo
   perfilActual = nombre; lsSet(PERFIL_ACTUAL_KEY, nombre);
   for (const k of Object.keys(saved)) delete saved[k];
   Object.assign(saved, loadSaved());
