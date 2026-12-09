@@ -200,7 +200,7 @@
             <div class="button-row"><button class="btn btn-green" data-action="start-game">🚀 ¡Jugar!</button><button class="btn btn-light" data-go="temas">Ver otras actividades</button></div>
           </article>
         </div>
-        ${mascota('¡Hola! Soy Harpi. Toca el botón y te leo toda la actividad: el tema y cada una de las preguntas con sus opciones.', textoLeccion(t))}`;
+        ${mascota('¡Hola! Soy Harpi. Toca el botón y te leo todo lo que hay en esta pantalla. Las preguntas te las leo dentro del juego.', textoLeccion(t))}`;
       hydrate();
     }
 
@@ -273,18 +273,26 @@
         const nombres = enJuego && G.order ? G.order.map(i => g.items[i][0]) : g.items.map(x => x[0]).sort((a, b) => a.localeCompare(b, 'es'));
         return frases([g.q, 'Acontecimientos: ' + lista(nombres)]);
       }
-      if (g.type === 'memory') return frases([g.q, 'Parejas: ' + lista(g.items.map(x => x[0]))]);
+      if (g.type === 'memory') {
+        // Las tarjetas están tapadas: solo se nombran las parejas que ya se encontraron
+        const hechas = enJuego && G.done ? G.done.map(k => g.items[k][0]) : [];
+        return frases([g.q, `Hay ${g.items.length} parejas escondidas. Voltea dos tarjetas para encontrar cada pareja`,
+          hechas.length ? 'Ya encontraste: ' + lista(hechas) : '']);
+      }
       if (g.type === 'scene') {
         if (!enJuego) return frases([g.q, 'Debes encontrar: ' + lista(g.spots.map(s => s[0]))]);
         const s = g.spots[G.step]; return frases([g.q, s ? 'Encuentra: ' + s[0] : '¡Ya los encontraste todos!']);
       }
       return frases([g.q]);
     }
-    // Lectura de toda la actividad: tema, explicación, ideas para recordar y cada pregunta con sus opciones
+    // Lectura de la pantalla de la lección: solo lo que se ve en ella (las preguntas y opciones se leen dentro del juego)
     function textoLeccion(t) {
-      const partes = t.games.map((g, i) => (t.games.length > 1 ? `Parte ${i + 1}: ` : 'Pregunta: ') + textoJuego(g, true));
-      return frases([t.title, t.tema && t.tema !== t.title ? 'Tema: ' + t.tema : '', t.lesson, ...(t.points || []), ...(t.reflect || []),
-        t.games.length > 1 ? `Esta actividad tiene ${t.games.length} partes` : '']) + ' ' + partes.join(' ');
+      return frases([t.title, t.juego, t.tema ? 'Tema: ' + t.tema : '', t.lesson,
+        (t.points || []).length ? 'Recuerda: ' + frases(t.points) : '',
+        (t.reflect || []).length ? 'Piensa y responde: ' + frases(t.reflect) : '',
+        'Misión: ' + t.games[0].q,
+        'Toca un elemento y luego toca su lugar. También puedes arrastrarlo. ¡Puedes intentarlo las veces que quieras!',
+        'Cuando estés listo, toca el botón ¡Jugar!']);
     }
 
     function gameClick(b) {
